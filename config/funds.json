@@ -6,10 +6,9 @@
       "product_id": "253741",
       "slug": "ishares-nasdaq-100-ucits-etf",
       "file_ticker": "CSNDX",
+      "fund_file": "iShares-Nasdaq-100-UCITS-ETF-USD-Acc_fund",
       "regime": "index_tracker",
-      "price_symbol": "cndx.uk",
-      "reference_symbol": "^ndx",
-      "reference_name": "Nasdaq-100 index"
+      "reference_name": "NASDAQ 100 Index"
     },
     {
       "ticker": "IUIT",
@@ -17,11 +16,10 @@
       "product_id": "280510",
       "slug": "ishares-sp-500-information-technology-sector-ucits-etf",
       "site": "ch/professionals/en",
+      "fund_file": "iShares-SP-500-Information-Technology-Sector-UCITS-ETF-USD_fund",
       "regime": "index_tracker_exceptional",
-      "price_symbol": "iuit.uk",
-      "reference_symbol": null,
-      "reference_name": null,
-      "notes": "Tracks the S&P 500 Capped 35/20 Information Technology index, so one issuer may go above 20%."
+      "reference_name": "S&P 500 Capped 35/20 Information Technology Index",
+      "notes": "Tracks a capped index that lets one issuer reach 35%, so it relies on Article 53(2)."
     }
   ]
 }

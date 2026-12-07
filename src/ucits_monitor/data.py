@@ -1,12 +1,16 @@
 """Downloading and parsing public data.
 
 * Fund holdings: the daily holdings file iShares publishes for each UCITS ETF.
-* Price history: daily closes from Stooq.
+* NAV history: the fund data file iShares publishes next to it, a
+  spreadsheet whose Historical sheet has the NAV per share for every dealing
+  day since launch and the level of the fund's benchmark index on the same
+  days.
 * Counterparties: deposits and OTC derivative exposures, from a CSV you supply.
   Public holdings files do not show which bank holds the cash or who the
-  derivative counterparties are, so these come from an illustrative file.
+  derivative counterparties are, so without a file those checks don't run.
 
-Downloads are cached in data/cache, so a second run the same day works offline.
+Downloads are kept as received in data/cache, so a second run the same day
+works offline.
 """
 
 from __future__ import annotations
@@ -17,7 +21,9 @@ import datetime as dt
 import io
 import json
 import pathlib
-from dataclasses import dataclass
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -28,23 +34,36 @@ CONFIG_PATH = PROJECT_ROOT / "config" / "funds.json"
 CACHE_DIR = PROJECT_ROOT / "data" / "cache"
 SAMPLES_DIR = PROJECT_ROOT / "data" / "samples"
 
-# Synthetic files for trying the tool offline. Not real funds.
-SAMPLE_HOLDINGS = SAMPLES_DIR / "SAMPLE_holdings.csv"
-SAMPLE_PRICES = SAMPLES_DIR / "SAMPLE_prices.csv"
-SAMPLE_REFERENCE = SAMPLES_DIR / "SAMPLE_reference.csv"
-SAMPLE_COUNTERPARTIES = SAMPLES_DIR / "counterparties_example.csv"
-
 ISHARES_HOLDINGS_URL = (
     "https://www.ishares.com/{site}/products/{product_id}/{slug}/"
     "{ajax}.ajax?fileType=csv&fileName={ticker}_holdings&dataType=fund"
 )
-# The "Download Holdings" link on iShares' Swiss site. Other country sites use
-# other ajax numbers; config/funds.json can override both.
+ISHARES_FUND_FILE_URL = (
+    "https://www.ishares.com/{site}/products/{product_id}/{slug}/"
+    "{ajax}.ajax?fileType=xls&fileName={file}&dataType=fund"
+)
+# The "Download Holdings" and "Download" links on iShares' Swiss site. Other
+# country sites use other ajax numbers; config/funds.json can override them.
 ISHARES_DEFAULT_SITE = "ch/individual/en"
 ISHARES_DEFAULT_AJAX = "1495092304805"
-STOOQ_URL = "https://stooq.com/q/d/l/?s={symbol}&i=d"
+ISHARES_FUND_FILE_AJAX = "1535604580403"
 
-USER_AGENT = "ucits-limit-monitor/0.1 (portfolio project)"
+# iShares turns away requests that don't look like they come from a browser.
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+)
+
+
+def sample_holdings_path(ticker: str) -> pathlib.Path:
+    """The holdings file saved in data/samples for a fund."""
+    return SAMPLES_DIR / f"{ticker.upper()}_holdings.csv"
+
+
+def sample_history_path(ticker: str) -> pathlib.Path:
+    """The NAV history saved in data/samples for a fund."""
+    return SAMPLES_DIR / f"{ticker.upper()}_history.csv"
+
 
 # ---------------------------------------------------------------------------
 # Fund configuration
@@ -58,12 +77,12 @@ class Fund:
     product_id: str
     slug: str
     regime: str
-    price_symbol: str
-    reference_symbol: str | None = None
-    reference_name: str | None = None
+    fund_file: str  # the file name iShares uses for the fund data spreadsheet
+    reference_name: str | None = None  # the benchmark, used as the reference portfolio for relative VaR
     site: str = ISHARES_DEFAULT_SITE
     holdings_ajax: str = ISHARES_DEFAULT_AJAX
-    file_ticker: str | None = None  # the ticker iShares uses in the file name, if different
+    fund_file_ajax: str = ISHARES_FUND_FILE_AJAX
+    file_ticker: str | None = None  # the ticker iShares uses in the holdings file name, if different
     notes: str = ""
 
 
@@ -114,7 +133,7 @@ class Holdings:
 def _to_number(value: str) -> float:
     # Thousands separators vary by site: 1,234.56 or 1’234.56 (Swiss)
     text = str(value).strip()
-    for sep in (",", "\u2019", "'", "\xa0", "\u2009", "%"):
+    for sep in (",", "’", "'", "\xa0", " ", "%"):
         text = text.replace(sep, "")
     if text in {"", "-", "--", "N/A", "n/a"}:
         return float("nan")
@@ -140,7 +159,7 @@ def parse_holdings(text: str) -> tuple[dt.date | None, pd.DataFrame]:
     The frame has one row per holding with canonical columns, including
     weight as a fraction of NAV and an issuer key for aggregation.
     """
-    text = text.lstrip("\ufeff")
+    text = text.lstrip("﻿")
     lines = text.splitlines()
 
     as_of = None
@@ -183,12 +202,12 @@ def parse_holdings(text: str) -> tuple[dt.date | None, pd.DataFrame]:
     return as_of, frame
 
 
-def _http_get(url: str) -> str:
+def _http_get(url: str) -> bytes:
     import requests  # imported here so the parsers work without network libraries
 
-    response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
+    response = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}, timeout=60)
     response.raise_for_status()
-    return response.text
+    return response.content
 
 
 def holdings_url(fund: Fund) -> str:
@@ -201,32 +220,204 @@ def holdings_url(fund: Fund) -> str:
     )
 
 
+def _today_cache(name: str) -> pathlib.Path:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return CACHE_DIR / f"{name}_{dt.date.today():%Y-%m-%d}"
+
+
 def load_holdings(fund: Fund, use_cache: bool = True) -> Holdings:
     """Download the latest holdings file (or read today's cached copy) and parse it."""
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache = CACHE_DIR / f"{fund.ticker}_holdings_{dt.date.today():%Y-%m-%d}.csv"
+    cache = _today_cache(f"{fund.ticker}_holdings").with_suffix(".csv")
     if use_cache and cache.exists():
-        file_date, frame = parse_holdings(cache.read_text(encoding="utf-8"))
+        file_date, frame = parse_holdings(cache.read_bytes().decode("utf-8-sig"))
     else:
-        text = _http_get(holdings_url(fund))
-        file_date, frame = parse_holdings(text)  # fails before a bad download is cached
-        cache.write_text(text, encoding="utf-8")
+        raw = _http_get(holdings_url(fund))
+        file_date, frame = parse_holdings(raw.decode("utf-8-sig"))  # fails before a bad download is cached
+        cache.write_bytes(raw)
     return Holdings(fund=fund.ticker, as_of=file_date, frame=frame)
 
 
-def read_holdings_file(path: pathlib.Path | str, fund: str = "SAMPLE") -> Holdings:
+def read_holdings_file(path: pathlib.Path | str, fund: str = "FILE") -> Holdings:
     """Parse a holdings CSV already on disk."""
     as_of, frame = parse_holdings(pathlib.Path(path).read_text(encoding="utf-8-sig"))
     return Holdings(fund=fund, as_of=as_of, frame=frame)
 
 
 # ---------------------------------------------------------------------------
-# Prices
+# The fund data file and its NAV history
+# ---------------------------------------------------------------------------
+
+SS = "{urn:schemas-microsoft-com:office:spreadsheet}"
+# A bare & is not allowed in XML, but iShares writes fund names like "S&P 500"
+# into the file as they are. Anything that is not already an entity gets escaped.
+_BARE_AMPERSAND = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)")
+
+# The Historical sheet's columns, by the names the files use.
+_HISTORY_COLUMNS = {
+    "as of": "date",
+    "nav per share": "nav",
+    "shares outstanding": "shares",
+    "net assets of share class": "net_assets",
+    "total net assets": "net_assets",
+    "share class return series": "fund_index",
+    "fund return series": "fund_index",
+    "benchmark return series": "benchmark_index",
+}
+
+
+def fund_file_url(fund: Fund) -> str:
+    return ISHARES_FUND_FILE_URL.format(
+        site=fund.site, product_id=fund.product_id, slug=fund.slug, ajax=fund.fund_file_ajax, file=fund.fund_file
+    )
+
+
+def parse_spreadsheet_xml(text: str) -> dict[str, list[list[str]]]:
+    """The sheets of an XML Spreadsheet 2003 file (what iShares sends as .xls),
+    as {sheet name: rows of cell text}.
+
+    A cell with ss:Index sits at that column (counting from 1), so the cells
+    it skips come back as empty strings.
+
+    Raises ValueError when the text is not such a file.
+    """
+    text = _BARE_AMPERSAND.sub("&amp;", text.lstrip("﻿"))
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise ValueError(f"not a spreadsheet file: {exc}") from None
+    if root.tag != f"{SS}Workbook":
+        raise ValueError("not a spreadsheet file: the root is not a Workbook")
+    sheets = {}
+    for sheet in root.iter(f"{SS}Worksheet"):
+        rows = []
+        for row in sheet.iter(f"{SS}Row"):
+            cells: list[str] = []
+            for cell in row.iter(f"{SS}Cell"):
+                index = cell.get(f"{SS}Index")
+                if index:
+                    cells.extend([""] * (int(index) - 1 - len(cells)))
+                cells.append("".join(cell.itertext()).strip())
+            rows.append(cells)
+        sheets[sheet.get(f"{SS}Name")] = rows
+    return sheets
+
+
+def parse_history_rows(rows: list[list[str]]) -> pd.DataFrame:
+    """The Historical sheet, as rows of text with the header first, turned into
+    one row per dealing day in date order.
+
+    Columns: nav (NAV per share), shares, net_assets, fund_index (the share
+    class total return index) and benchmark_index (the benchmark's index on
+    the same days). A value the file gives as "--" is NaN: iShares publishes
+    the NAV on days when the index is not calculated, and on those days the
+    two return series are blank.
+
+    Raises ValueError when there is no date or NAV column, a date can't be
+    read, or a day appears twice.
+    """
+    if not rows:
+        raise ValueError("the history has no rows")
+    header = [_HISTORY_COLUMNS.get(h.strip().lower(), h.strip().lower()) for h in rows[0]]
+    if "date" not in header or "nav" not in header:
+        raise ValueError(f"the history needs As Of and NAV per Share columns, got {rows[0]}")
+    records = [dict(zip(header, r)) for r in rows[1:] if any(cell.strip() for cell in r)]
+    dates = []
+    for r in records:
+        day = _parse_date(r["date"])
+        if day is None:
+            raise ValueError(f"can't read the date {r['date']!r}")
+        dates.append(day)
+    frame = pd.DataFrame(
+        {col: [_to_number(r.get(col, "")) for r in records] for col in ("nav", "shares", "net_assets", "fund_index", "benchmark_index")},
+        index=pd.DatetimeIndex(pd.to_datetime(dates), name="date"),
+    )
+    if frame.index.duplicated().any():
+        raise ValueError(f"the history lists {frame.index[frame.index.duplicated()][0].date()} twice")
+    return frame.sort_index()
+
+
+@dataclass
+class FundFile:
+    """What the fund data file says: the facts on its Overview sheet and the NAV history."""
+
+    overview: dict[str, str]
+    history: pd.DataFrame
+    history_rows: list[list[str]] = field(repr=False, default_factory=list)  # the Historical sheet as published
+
+
+def parse_fund_file(text: str) -> FundFile:
+    """Read the fund data spreadsheet iShares publishes for a fund.
+
+    Raises ValueError when it has no Historical sheet.
+    """
+    sheets = parse_spreadsheet_xml(text)
+    if "Historical" not in sheets:
+        raise ValueError(f"the fund file has no Historical sheet, only {', '.join(sheets) or 'nothing'}")
+    overview = {r[0]: r[1] for r in sheets.get("Overview", []) if len(r) >= 2 and r[0]}
+    rows = sheets["Historical"]
+    return FundFile(overview=overview, history=parse_history_rows(rows), history_rows=rows)
+
+
+def history_csv(rows: list[list[str]], since: dt.date | None = None) -> str:
+    """The Historical sheet as CSV text, header first, values exactly as
+    published. since keeps only the days from that date on."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(rows[0])
+    for r in rows[1:]:
+        if not any(cell.strip() for cell in r):
+            continue
+        if since is not None and (_parse_date(r[0]) or dt.date.min) < since:
+            continue
+        writer.writerow(r)
+    return out.getvalue()
+
+
+def read_history_file(path: pathlib.Path | str) -> pd.DataFrame:
+    """A NAV history saved as CSV in the Historical sheet's layout (see history_csv)."""
+    rows = list(csv.reader(io.StringIO(pathlib.Path(path).read_text(encoding="utf-8-sig"))))
+    return parse_history_rows(rows)
+
+
+def load_fund_file(fund: Fund, use_cache: bool = True) -> FundFile:
+    """Download the fund data file (or read today's cached copy) and parse it."""
+    cache = _today_cache(f"{fund.ticker}_fund").with_suffix(".xls")
+    if use_cache and cache.exists():
+        return parse_fund_file(cache.read_bytes().decode("utf-8-sig"))
+    raw = _http_get(fund_file_url(fund))
+    parsed = parse_fund_file(raw.decode("utf-8-sig"))  # fails before a bad download is cached
+    cache.write_bytes(raw)
+    return parsed
+
+
+def fund_returns(history: pd.DataFrame) -> pd.Series:
+    """Daily returns of the NAV per share, r_t = NAV_t / NAV_(t-1) - 1, one
+    for each dealing day after the first. For an accumulating share class
+    the NAV per share is a total return series, since income stays in the fund.
+    """
+    nav = history["nav"].dropna()
+    return (nav / nav.shift(1) - 1.0).dropna().rename("return")
+
+
+def benchmark_returns(history: pd.DataFrame) -> pd.Series | None:
+    """Daily returns of the benchmark index on the fund's dealing days,
+    b_t = B_t / B_(t-1) - 1. A day without an index level, and the day after
+    it, get no return, so every return covers one dealing day, the same as
+    the fund's. None when the history has no benchmark levels.
+    """
+    levels = history["benchmark_index"]
+    if levels.notna().sum() < 2:
+        return None
+    return (levels / levels.shift(1) - 1.0).dropna().rename("return")
+
+
+# ---------------------------------------------------------------------------
+# Prices from a file of your own
 # ---------------------------------------------------------------------------
 
 
 def parse_prices(text: str) -> pd.Series:
-    """Parse a Date/Close CSV (Stooq's format) into a Series of closes by date."""
+    """Parse a Date/Close CSV into a Series of closes by date."""
     frame = pd.read_csv(io.StringIO(text))
     frame.columns = [c.strip().lower() for c in frame.columns]
     if "date" not in frame.columns or "close" not in frame.columns:
@@ -238,17 +429,6 @@ def parse_prices(text: str) -> pd.Series:
         name="close",
     )
     return series.dropna().sort_index()
-
-
-def load_prices(symbol: str, use_cache: bool = True) -> pd.Series:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache = CACHE_DIR / f"prices_{symbol.replace('^', 'idx_')}_{dt.date.today():%Y%m%d}.csv"
-    if use_cache and cache.exists():
-        return parse_prices(cache.read_text())
-    text = _http_get(STOOQ_URL.format(symbol=symbol))
-    prices = parse_prices(text)  # fails before a bad download is cached
-    cache.write_text(text)
-    return prices
 
 
 def read_prices_file(path: pathlib.Path | str) -> pd.Series:
@@ -285,3 +465,4 @@ def read_counterparties(path: pathlib.Path | str) -> Counterparties:
     otc = frame.loc[kind == "otc", ["body", "exposure", "is_credit_institution"]].rename(columns={"body": "counterparty"})
     otc["is_credit_institution"] = otc["is_credit_institution"].astype(str).str.strip().str.lower().isin({"yes", "true", "1", "y"})
     return Counterparties(deposits=dep, otc=otc.reset_index(drop=True))
+

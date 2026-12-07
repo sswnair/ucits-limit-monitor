@@ -1,9 +1,10 @@
 """Command line interface.
 
-    ucits-monitor report --sample            everything, on the synthetic sample
-    ucits-monitor limits --fund CNDX         diversification checks on today's holdings
-    ucits-monitor var --fund CNDX            VaR global exposure and backtest
-    ucits-monitor compare --fund CNDX        the same holdings under every regime
+    ucits-monitor report --fund CNDX         everything, on today's files from iShares
+    ucits-monitor report --sample            the same on the files saved in data/samples
+    ucits-monitor limits --fund IUIT         diversification checks only
+    ucits-monitor var --fund CNDX            VaR global exposure and backtest only
+    ucits-monitor compare --fund IUIT        the same holdings under every regime
     ucits-monitor funds                      the funds in config/funds.json
 
 Run any command with --help for its options.
@@ -19,25 +20,23 @@ from dataclasses import dataclass
 
 from . import __version__
 from .data import (
-    SAMPLE_COUNTERPARTIES,
-    SAMPLE_HOLDINGS,
-    SAMPLE_PRICES,
-    SAMPLE_REFERENCE,
     Fund,
+    benchmark_returns,
+    fund_returns,
+    load_fund_file,
     load_funds,
     load_holdings,
-    load_prices,
     read_counterparties,
+    read_history_file,
     read_holdings_file,
     read_prices_file,
+    sample_history_path,
+    sample_holdings_path,
     simple_returns,
 )
 from .engine import LimitResult, VarResult, compare_regimes, resolve_regime, run_limit_checks, run_var_checks
 from .models import REGIMES, Finding
 from .report import RULE_LABELS, STATUS_LABELS, fmt_date, fmt_p, fmt_pct, fmt_value, plural, write_outputs
-
-SAMPLE_TITLE = "Sample Technology Fund"
-SAMPLE_REFERENCE_NAME = "sample reference index"
 
 EXIT_OK, EXIT_ERROR, EXIT_BREACH = 0, 1, 2
 
@@ -89,7 +88,7 @@ def _print_limits(result: LimitResult, title: str, show_all: bool) -> None:
 def _print_var(result: VarResult, title: str, show_all: bool) -> None:
     bt = result.backtest
     print(
-        f"\n{title} · prices to {fmt_date(result.as_of)} · {result.approach} VaR, {result.method}, "
+        f"\n{title} · NAVs to {fmt_date(result.as_of)} · {result.approach} VaR, {result.method}, "
         f"{result.confidence:.0%} / {result.horizon} days"
     )
     print(f"  {result.horizon}-day VaR {fmt_pct(result.var_horizon)} ({result.alt_method}: {fmt_pct(result.alt_var_horizon)})")
@@ -116,24 +115,25 @@ class Inputs:
 
 
 def _resolve(args: argparse.Namespace) -> Inputs:
-    if args.sample:
-        return Inputs("SAMPLE", SAMPLE_TITLE, None, True)
-    if args.fund:
+    if args.sample or args.fund:
         funds = load_funds()
-        fund = funds.get(args.fund.upper())
+        ticker = (args.fund or next(iter(funds), "")).upper()
+        fund = funds.get(ticker)
         if fund is None:
             raise UsageError(f"{args.fund} is not in config/funds.json. Configured: {', '.join(funds) or 'none'}")
-        return Inputs(fund.ticker, fund.name, fund, False)
+        if args.sample and not sample_holdings_path(fund.ticker).exists():
+            raise UsageError(f"data/samples has no files for {fund.ticker}.")
+        return Inputs(fund.ticker, fund.name, fund, bool(args.sample))
     if any(getattr(args, name, None) for name in ("holdings_file", "prices_file")):
         return Inputs("FILE", "Fund from file", None, False)
-    raise UsageError("Choose what to check: --sample, --fund TICKER, or --holdings-file / --prices-file.")
+    raise UsageError("Choose what to check: --fund TICKER, --sample, or --holdings-file / --prices-file.")
 
 
 def _holdings(args: argparse.Namespace, inputs: Inputs):
-    if args.holdings_file:
+    if getattr(args, "holdings_file", None):
         return read_holdings_file(args.holdings_file, fund=inputs.label)
     if inputs.sample:
-        return read_holdings_file(SAMPLE_HOLDINGS, fund=inputs.label)
+        return read_holdings_file(sample_holdings_path(inputs.fund.ticker), fund=inputs.label)
     if inputs.fund is not None:
         return load_holdings(inputs.fund, use_cache=not args.no_cache)
     raise UsageError("No holdings: pass --fund, --sample or --holdings-file.")
@@ -150,33 +150,49 @@ def _regime(args: argparse.Namespace, inputs: Inputs):
 def _counterparties(args: argparse.Namespace, inputs: Inputs):
     if args.counterparties:
         return read_counterparties(args.counterparties)
-    if inputs.sample:
-        return read_counterparties(SAMPLE_COUNTERPARTIES)
     return None
 
 
 def _returns(args: argparse.Namespace, inputs: Inputs):
+    """The fund's daily returns, and the reference portfolio's when there is one.
+
+    By default both come from the fund's NAV history: the NAV per share and the
+    benchmark index iShares publishes with it. --prices-file and
+    --reference-file replace them with Date/Close files of your own.
+    """
+    history = None
     if args.prices_file:
-        prices = read_prices_file(args.prices_file)
+        returns = simple_returns(read_prices_file(args.prices_file))
     elif inputs.sample:
-        prices = read_prices_file(SAMPLE_PRICES)
+        history = read_history_file(sample_history_path(inputs.fund.ticker))
+        returns = fund_returns(history)
     elif inputs.fund is not None:
-        prices = load_prices(inputs.fund.price_symbol, use_cache=not args.no_cache)
+        history = load_fund_file(inputs.fund, use_cache=not args.no_cache).history
+        returns = fund_returns(history)
     else:
         raise UsageError("No prices: pass --fund, --sample or --prices-file.")
 
     reference, reference_name = None, None
     if args.approach != "absolute":
         if args.reference_file:
-            reference, reference_name = read_prices_file(args.reference_file), "reference portfolio"
-        elif inputs.sample:
-            reference, reference_name = read_prices_file(SAMPLE_REFERENCE), SAMPLE_REFERENCE_NAME
-        elif inputs.fund is not None and inputs.fund.reference_symbol:
-            reference = load_prices(inputs.fund.reference_symbol, use_cache=not args.no_cache)
-            reference_name = inputs.fund.reference_name or inputs.fund.reference_symbol
+            reference, reference_name = simple_returns(read_prices_file(args.reference_file)), "reference portfolio"
+        elif history is not None:
+            reference = benchmark_returns(history)
+            reference_name = (inputs.fund.reference_name if inputs.fund else None) or "benchmark index"
         if args.approach == "relative" and reference is None:
-            raise UsageError("The relative approach needs a reference: pass --reference-file or set reference_symbol.")
-    return simple_returns(prices), (simple_returns(reference) if reference is not None else None), reference_name
+            raise UsageError("The relative approach needs a reference: pass --reference-file, or use a fund whose history has a benchmark.")
+    return returns, reference, (reference_name if reference is not None else None)
+
+
+def _source_note(inputs: Inputs, limit_result=None, var_result=None) -> str | None:
+    if not inputs.sample:
+        return None
+    parts = []
+    if limit_result is not None:
+        parts.append(f"holdings for {fmt_date(limit_result.as_of)}")
+    if var_result is not None:
+        parts.append(f"NAVs to {fmt_date(var_result.as_of)}")
+    return "Saved files in data/samples: " + " and ".join(parts) + ", as iShares published them."
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +219,8 @@ def _run_var(args, inputs, series=None):
 
 
 def _finish(args, inputs, limit_result=None, var_result=None) -> int:
-    paths = write_outputs(args.out, limit_result, var_result, title=inputs.title, sample=inputs.sample)
+    note = _source_note(inputs, limit_result, var_result)
+    paths = write_outputs(args.out, limit_result, var_result, title=inputs.title, source=note)
     print(f"\nReport:     {paths['report']}")
     print(f"Findings:   {paths['findings']}")
     print(f"Breach log: {paths['breach_log']}")
@@ -232,8 +249,8 @@ def cmd_report(args) -> int:
     var = None
     try:
         series = _returns(args, inputs)
-    except (UsageError, OSError, ValueError) as exc:  # no prices: still report the limits
-        print(f"\nSkipped the VaR checks, no usable prices: {exc}", file=sys.stderr)
+    except (UsageError, OSError, ValueError) as exc:  # no NAV history: still report the limits
+        print(f"\nSkipped the VaR checks, no usable NAV history: {exc}", file=sys.stderr)
     else:
         var = _run_var(args, inputs, series)
         _print_var(var, inputs.title, args.all)
@@ -261,8 +278,8 @@ def cmd_funds(args) -> int:
     if not funds:
         print("No funds configured in config/funds.json.")
     for f in funds.values():
-        ref = f", reference {f.reference_symbol}" if f.reference_symbol else ""
-        print(f"  {f.ticker:<6} {f.name}  [{f.regime}, prices {f.price_symbol}{ref}]")
+        ref = f", benchmark {f.reference_name}" if f.reference_name else ""
+        print(f"  {f.ticker:<6} {f.name}  [{f.regime}{ref}]")
     return EXIT_OK
 
 
@@ -282,7 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
     def target(p: argparse.ArgumentParser) -> None:
         g = p.add_argument_group("what to check")
         g.add_argument("--fund", help="ticker from config/funds.json, e.g. CNDX")
-        g.add_argument("--sample", action="store_true", help="use the synthetic sample files (works offline)")
+        g.add_argument("--sample", action="store_true", help="use the files saved in data/samples (works offline); --fund picks the fund, CNDX by default")
         g.add_argument("--no-cache", action="store_true", help="download again even if today's file is cached")
         g.add_argument("--warn", default=0.9, type=float, help="warn at this share of a limit (default: 0.9)")
 
@@ -300,9 +317,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     def var_options(p: argparse.ArgumentParser) -> None:
         g = p.add_argument_group("VaR")
-        g.add_argument("--prices-file", type=pathlib.Path, help="a Date/Close CSV for the fund")
-        g.add_argument("--reference-file", type=pathlib.Path, help="a Date/Close CSV for the reference portfolio")
-        g.add_argument("--approach", choices=["absolute", "relative"], help="default: relative if a reference exists")
+        g.add_argument("--prices-file", type=pathlib.Path, help="a Date/Close CSV to use instead of the fund's NAV history")
+        g.add_argument("--reference-file", type=pathlib.Path, help="a Date/Close CSV to use instead of the fund's benchmark")
+        g.add_argument("--approach", choices=["absolute", "relative"], help="default: relative when there is a benchmark or reference file")
         g.add_argument("--method", choices=["historical", "parametric"], default="historical")
         g.add_argument("--window", type=int, default=250, help="days of history per VaR estimate (default: 250)")
 
@@ -348,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OK
     except OSError as exc:
         if type(exc).__module__.startswith("requests") or isinstance(exc, (ConnectionError, TimeoutError)):
-            print(f"\nCould not fetch data: {exc}\nTry again later, or use --sample or local files.", file=sys.stderr)
+            print(f"\nCould not fetch data: {exc}\nTry again later, or use --sample or files of your own.", file=sys.stderr)
         else:
             print(f"\nError: {exc}", file=sys.stderr)
         return EXIT_ERROR

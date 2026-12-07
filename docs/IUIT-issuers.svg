@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808" height="412" viewBox="0 0 808 412" role="img" aria-label="iShares S&amp;P 500 Information Technology: largest issuers on Dec 4, 2026">
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.title { font-size: 15px; font-weight: 600; fill: #0b0b0b; }
+.legend-text { font-size: 13px; fill: #52514e; }
+.chart text { font-size: 12px; }
+.chart .axis { fill: #52514e; }
+.chart .value { fill: #0b0b0b; }
+.chart .grid { stroke: #ecebe7; stroke-width: 1; }
+.chart .base { stroke: #c9c5b9; stroke-width: 1; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="38" class="title">iShares S&amp;P 500 Information Technology: largest issuers on Dec 4, 2026</text>
+<rect x="24.0" y="57" width="12" height="12" rx="3" fill="#13867a"/>
+<text x="42.0" y="67" class="legend-text">Within the per-issuer limit</text>
+<rect x="253.0" y="57" width="12" height="12" rx="3" fill="#2a78d6"/>
+<text x="271.0" y="67" class="legend-text">Uses the one-issuer exception</text>
+<line x1="496.0" x2="514.0" y1="63" y2="63" stroke="#a1352a" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="520.0" y="67" class="legend-text">Limit</text>
+<svg x="24" y="76" width="760" height="316" viewBox="0 0 760 316" class="chart" overflow="visible">
+<line x1="190.0" x2="190.0" y1="20" y2="286" class="grid"/>
+<text x="190.0" y="304" class="axis" text-anchor="middle">0%</text>
+<line x1="324.8" x2="324.8" y1="20" y2="286" class="grid"/>
+<text x="324.8" y="304" class="axis" text-anchor="middle">10%</text>
+<line x1="459.5" x2="459.5" y1="20" y2="286" class="grid"/>
+<text x="459.5" y="304" class="axis" text-anchor="middle">20%</text>
+<line x1="594.3" x2="594.3" y1="20" y2="286" class="grid"/>
+<text x="594.3" y="304" class="axis" text-anchor="middle">30%</text>
+<text x="180" y="43.0" class="value" text-anchor="end">APPLE</text>
+<rect x="190" y="32.0" width="308.9" height="14" rx="2" fill="#2a78d6"/>
+<text x="504.9" y="43.0" class="value">22.92%</text>
+<text x="180" y="69.0" class="value" text-anchor="end">NVIDIA</text>
+<rect x="190" y="58.0" width="208.6" height="14" rx="2" fill="#13867a"/>
+<text x="404.6" y="69.0" class="value">15.48%</text>
+<text x="180" y="95.0" class="value" text-anchor="end">MICROSOFT</text>
+<rect x="190" y="84.0" width="208.5" height="14" rx="2" fill="#13867a"/>
+<text x="404.5" y="95.0" class="value">15.47%</text>
+<text x="180" y="121.0" class="value" text-anchor="end">BROADCOM INC</text>
+<rect x="190" y="110.0" width="94.2" height="14" rx="2" fill="#13867a"/>
+<text x="290.2" y="121.0" class="value">6.99%</text>
+<text x="180" y="147.0" class="value" text-anchor="end">MICRON TECHNOLOGY</text>
+<rect x="190" y="136.0" width="51.2" height="14" rx="2" fill="#13867a"/>
+<text x="247.2" y="147.0" class="value">3.80%</text>
+<text x="180" y="173.0" class="value" text-anchor="end">ADVANCED MICRO DEVICES</text>
+<rect x="190" y="162.0" width="46.0" height="14" rx="2" fill="#13867a"/>
+<text x="242.0" y="173.0" class="value">3.41%</text>
+<text x="180" y="199.0" class="value" text-anchor="end">CISCO SYSTEMS INC</text>
+<rect x="190" y="188.0" width="27.0" height="14" rx="2" fill="#13867a"/>
+<text x="223.0" y="199.0" class="value">2.00%</text>
+<text x="180" y="225.0" class="value" text-anchor="end">PALANTIR TECHNOLOGIES</text>
+<rect x="190" y="214.0" width="25.5" height="14" rx="2" fill="#13867a"/>
+<text x="221.5" y="225.0" class="value">1.89%</text>
+<text x="180" y="251.0" class="value" text-anchor="end">PALO ALTO NETWORKS</text>
+<rect x="190" y="240.0" width="23.7" height="14" rx="2" fill="#13867a"/>
+<text x="219.7" y="251.0" class="value">1.76%</text>
+<text x="180" y="277.0" class="value" text-anchor="end">INTEL CORPORATION</text>
+<rect x="190" y="266.0" width="18.1" height="14" rx="2" fill="#13867a"/>
+<text x="214.1" y="277.0" class="value">1.34%</text>
+<line x1="459.5" x2="459.5" y1="16" y2="286" stroke="#a1352a" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="459.5" y="12" class="axis" text-anchor="middle">20% limit</text>
+<line x1="661.7" x2="661.7" y1="16" y2="286" stroke="#a1352a" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="661.7" y="12" class="axis" text-anchor="end">35% for one issuer</text>
+<line x1="190" x2="190" y1="20" y2="286" class="base"/>
+</svg></svg>

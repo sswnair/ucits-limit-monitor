@@ -252,7 +252,7 @@ def issuer_chart(result: LimitResult, top: int = 15) -> str:
         parts.append(f'<g class="hit" tabindex="0" data-tip="{_esc(tip)}">')
         parts.append(f'<rect class="hit-area" x="0" y="{top_pad + i * row_h}" width="{width}" height="{row_h}"/>')
         parts.append(
-            f'<text class="label" x="{label_w}" y="{y + bar_h / 2 + 4:.1f}" text-anchor="end">{_esc(_short(issuer))}</text>'
+            f'<text class="label" x="{label_w}" y="{y + bar_h / 2 + 4:.1f}" text-anchor="end">{_esc(_short(issuer, 24))}</text>'
         )
         parts.append(f'<path class="{cls}" d="{_bar_path(x0, y, length, bar_h)}"/>')
         tx = x0 + length + 6
@@ -676,7 +676,7 @@ def _var_sections(result: VarResult) -> str:
         rows.append(("Limit, share of NAV", f"{fmt_pct(f.limit)} {chip(f.status)}"))
     exposure = (
         '<section class="card"><h2>Global exposure</h2>'
-        f'<p class="section-intro">{result.confidence:.0%} one-tailed VaR from the last {result.window} daily returns, '
+        f'<p class="section-intro">{result.confidence:.0%} one-tailed VaR from the last {result.window} daily returns of the NAV per share, '
         f"scaled to {result.horizon} business days. "
         + (
             "Relative approach: the fund's VaR may not exceed twice the VaR of an unleveraged reference portfolio."
@@ -721,9 +721,10 @@ def render_html(
     var_result: VarResult | None = None,
     *,
     title: str | None = None,
-    sample: bool = False,
+    source: str | None = None,
     run_at: dt.datetime | None = None,
 ) -> str:
+    """The report page. source, when given, is a line on where the data came from, shown above the results."""
     if limit_result is None and var_result is None:
         raise ValueError("nothing to report")
     fund = (limit_result or var_result).fund
@@ -735,18 +736,13 @@ def render_html(
         meta.append(f"Holdings as of {fmt_date(limit_result.as_of)}")
         meta.append(f"{limit_result.regime.label} ({limit_result.regime.source.replace('UCITS Directive ', '')})")
     if var_result is not None:
-        meta.append(f"Prices to {fmt_date(var_result.as_of)}")
+        meta.append(f"NAVs to {fmt_date(var_result.as_of)}")
     meta.append(f"Run on {fmt_date(run_at.date())} at {run_at:%H:%M}")
 
     all_findings = (limit_result.findings if limit_result else []) + (var_result.findings if var_result else [])
     issues = [f for f in all_findings if f.status != "ok"]
     tiles = (_limit_tiles(limit_result) if limit_result else []) + (_var_tiles(var_result) if var_result else [])
-    banner = (
-        '<p class="banner"><strong>Synthetic sample data.</strong> The fund, its holdings, prices and '
-        "counterparties are made up for testing. They describe no real fund.</p>"
-        if sample
-        else ""
-    )
+    banner = f'<p class="banner">{_esc(source)}</p>' if source else ""
     counts = status_counts(all_findings)
     summary_status = worst_status(all_findings)
     page_title = f"{title}: UCITS limit check, {STATUS_LABELS[summary_status].lower()}"
@@ -778,15 +774,77 @@ def render_html(
     )
 
 
+def summary(limit_result: LimitResult | None = None, var_result: VarResult | None = None) -> dict:
+    """The headline numbers of a run, for a dashboard or a web page."""
+    out: dict = {"fund": (limit_result or var_result).fund}
+    if limit_result is not None:
+        exposures = limit_result.exposures
+        out["limits"] = {
+            "as_of": limit_result.as_of.isoformat() if limit_result.as_of else None,
+            "regime": limit_result.regime.name,
+            "regime_label": limit_result.regime.label,
+            "status": limit_result.status,
+            "counts": limit_result.counts,
+            "issuers": int(len(exposures)),
+            "largest_issuer": exposures.index[0] if len(exposures) else None,
+            "largest_weight": float(exposures.iloc[0]) if len(exposures) else None,
+            "issues": [
+                {"rule": f.rule, "subject": f.subject, "value": f.value, "limit": f.limit, "status": f.status}
+                for f in limit_result.findings
+                if f.status != "ok"
+            ],
+        }
+        singles = {f.subject: f for f in limit_result.by_rule("single_issuer")}
+        out["limits"]["top_issuers"] = [
+            {
+                "issuer": issuer,
+                "weight": float(weight),
+                "limit": singles[issuer].limit if issuer in singles else None,
+                "status": singles[issuer].status if issuer in singles else None,
+            }
+            for issuer, weight in exposures.head(5).items()
+        ]
+        out["limits"]["single_issuer_limit"] = limit_result.regime.single_issuer_limit
+        out["limits"]["exceptional_limit"] = limit_result.regime.exceptional_limit
+        agg = limit_result.by_rule("aggregate_5_10_40")
+        if agg:
+            out["limits"]["aggregate_5_10_40"] = agg[0].value
+    if var_result is not None:
+        bt = var_result.backtest
+        out["var"] = {
+            "as_of": var_result.as_of.isoformat(),
+            "approach": var_result.approach,
+            "method": var_result.method,
+            "var_1d": var_result.var_1d,
+            "var_horizon": var_result.var_horizon,
+            "alt_var_horizon": var_result.alt_var_horizon,
+            "reference_name": var_result.reference_name,
+            "reference_var_horizon": var_result.reference_var_horizon,
+            "limit_value": var_result.finding.value,
+            "limit_status": var_result.finding.status,
+            "exceptions": bt.exceptions,
+            "observations": bt.observations,
+            "expected": bt.expected,
+            "zone": bt.zone,
+            "notify": bt.notify,
+            "kupiec_p": bt.kupiec[1],
+            "independence_p": bt.independence[1],
+            "exception_dates": [d.date().isoformat() for d, h in bt.hits.items() if h],
+        }
+    findings = (limit_result.findings if limit_result else []) + (var_result.findings if var_result else [])
+    out["status"] = worst_status(findings)
+    return out
+
+
 def write_outputs(
     out_dir: pathlib.Path | str,
     limit_result: LimitResult | None = None,
     var_result: VarResult | None = None,
     *,
     title: str | None = None,
-    sample: bool = False,
+    source: str | None = None,
 ) -> dict[str, pathlib.Path]:
-    """Write the findings CSV, update the breach log and write the HTML report."""
+    """Write the findings CSV, update the breach log, and write the HTML report and a JSON summary."""
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     first = limit_result or var_result
@@ -799,5 +857,9 @@ def write_outputs(
     log_path = out / "breach_log.csv"
     update_breach_log(frame, log_path)
     report_path = out / f"{stem}_report.html"
-    report_path.write_text(render_html(limit_result, var_result, title=title, sample=sample), encoding="utf-8")
-    return {"findings": findings_path, "breach_log": log_path, "report": report_path}
+    report_path.write_text(render_html(limit_result, var_result, title=title, source=source), encoding="utf-8")
+    summary_path = out / f"{stem}_summary.json"
+    data = summary(limit_result, var_result)
+    data["title"] = title or first.fund
+    summary_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return {"findings": findings_path, "breach_log": log_path, "report": report_path, "summary": summary_path}

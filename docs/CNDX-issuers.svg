@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808" height="412" viewBox="0 0 808 412" role="img" aria-label="iShares NASDAQ 100: largest issuers on Dec 4, 2026">
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.title { font-size: 15px; font-weight: 600; fill: #0b0b0b; }
+.legend-text { font-size: 13px; fill: #52514e; }
+.chart text { font-size: 12px; }
+.chart .axis { fill: #52514e; }
+.chart .value { fill: #0b0b0b; }
+.chart .grid { stroke: #ecebe7; stroke-width: 1; }
+.chart .base { stroke: #c9c5b9; stroke-width: 1; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="38" class="title">iShares NASDAQ 100: largest issuers on Dec 4, 2026</text>
+<rect x="24.0" y="57" width="12" height="12" rx="3" fill="#13867a"/>
+<text x="42.0" y="67" class="legend-text">Within the per-issuer limit</text>
+<line x1="253.0" x2="271.0" y1="63" y2="63" stroke="#a1352a" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="277.0" y="67" class="legend-text">Limit</text>
+<svg x="24" y="76" width="760" height="316" viewBox="0 0 760 316" class="chart" overflow="visible">
+<line x1="190.0" x2="190.0" y1="20" y2="286" class="grid"/>
+<text x="190.0" y="304" class="axis" text-anchor="middle">0%</text>
+<line x1="307.9" x2="307.9" y1="20" y2="286" class="grid"/>
+<text x="307.9" y="304" class="axis" text-anchor="middle">5%</text>
+<line x1="425.8" x2="425.8" y1="20" y2="286" class="grid"/>
+<text x="425.8" y="304" class="axis" text-anchor="middle">10%</text>
+<line x1="543.8" x2="543.8" y1="20" y2="286" class="grid"/>
+<text x="543.8" y="304" class="axis" text-anchor="middle">15%</text>
+<line x1="661.7" x2="661.7" y1="20" y2="286" class="grid"/>
+<text x="661.7" y="304" class="axis" text-anchor="middle">20%</text>
+<text x="180" y="43.0" class="value" text-anchor="end">APPLE</text>
+<rect x="190" y="32.0" width="204.2" height="14" rx="2" fill="#13867a"/>
+<text x="400.2" y="43.0" class="value">8.66%</text>
+<text x="180" y="69.0" class="value" text-anchor="end">NVIDIA</text>
+<rect x="190" y="58.0" width="135.4" height="14" rx="2" fill="#13867a"/>
+<text x="331.4" y="69.0" class="value">5.74%</text>
+<text x="180" y="95.0" class="value" text-anchor="end">MICROSOFT</text>
+<rect x="190" y="84.0" width="135.1" height="14" rx="2" fill="#13867a"/>
+<text x="331.1" y="95.0" class="value">5.73%</text>
+<text x="180" y="121.0" class="value" text-anchor="end">ALPHABET INC</text>
+<rect x="190" y="110.0" width="130.7" height="14" rx="2" fill="#13867a"/>
+<text x="326.7" y="121.0" class="value">5.54%</text>
+<text x="180" y="147.0" class="value" text-anchor="end">AMAZON COM INC</text>
+<rect x="190" y="136.0" width="111.1" height="14" rx="2" fill="#13867a"/>
+<text x="307.1" y="147.0" class="value">4.71%</text>
+<text x="180" y="173.0" class="value" text-anchor="end">MICRON TECHNOLOGY</text>
+<rect x="190" y="162.0" width="91.7" height="14" rx="2" fill="#13867a"/>
+<text x="287.7" y="173.0" class="value">3.89%</text>
+<text x="180" y="199.0" class="value" text-anchor="end">TESLA INC</text>
+<rect x="190" y="188.0" width="87.3" height="14" rx="2" fill="#13867a"/>
+<text x="283.3" y="199.0" class="value">3.70%</text>
+<text x="180" y="225.0" class="value" text-anchor="end">ADVANCED MICRO DEVICES</text>
+<rect x="190" y="214.0" width="82.3" height="14" rx="2" fill="#13867a"/>
+<text x="278.3" y="225.0" class="value">3.49%</text>
+<text x="180" y="251.0" class="value" text-anchor="end">META PLATFORMS</text>
+<rect x="190" y="240.0" width="75.2" height="14" rx="2" fill="#13867a"/>
+<text x="271.2" y="251.0" class="value">3.19%</text>
+<text x="180" y="277.0" class="value" text-anchor="end">WALMART</text>
+<rect x="190" y="266.0" width="68.9" height="14" rx="2" fill="#13867a"/>
+<text x="264.9" y="277.0" class="value">2.92%</text>
+<line x1="661.7" x2="661.7" y1="16" y2="286" stroke="#a1352a" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="661.7" y="12" class="axis" text-anchor="middle">20% limit</text>
+<line x1="190" x2="190" y1="20" y2="286" class="base"/>
+</svg></svg>

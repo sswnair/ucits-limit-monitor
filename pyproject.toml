@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ucits-limit-monitor"
-version = "0.1.0"
-description = "UCITS diversification limits and VaR global exposure checks on public ETF data"
+version = "0.2.0"
+description = "UCITS diversification limits and VaR global exposure checks on iShares ETFs, from their published holdings and NAVs"
 readme = "README.md"
 authors = [{ name = "Sanjay Nair" }]
 requires-python = ">=3.10"
