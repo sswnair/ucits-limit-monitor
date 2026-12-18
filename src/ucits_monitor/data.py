@@ -11,6 +11,12 @@
 
 Downloads are kept as received in data/cache, so a second run the same day
 works offline.
+
+Since December 2026 the old download links on the fund pages send back the
+page itself. Holdings now come from the JSON feed behind the page's holdings
+table, written out in the holdings file's CSV layout, and the fund data file
+from the address behind the page's "Download" button. The old links are
+still tried if the new ones fail.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ import io
 import json
 import pathlib
 import re
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
@@ -47,6 +54,44 @@ ISHARES_FUND_FILE_URL = (
 ISHARES_DEFAULT_SITE = "ch/individual/en"
 ISHARES_DEFAULT_AJAX = "1495092304805"
 ISHARES_FUND_FILE_AJAX = "1535604580403"
+
+# The feed behind the holdings table and the fund data file behind "Download".
+ISHARES_FEED_URL = (
+    "https://www.ishares.com/varnish-api/uk-retail01-product-data/product-data/api/v2/get-product-data"
+    "?appSubType=ISHARES&appType=PRODUCT_PAGE&component=holdings.all&excludeContent=true&includeConfig=true"
+    "&locale={locale}&portfolioId={product_id}&targetSite={target_site}&userType={user_type}"
+)
+ISHARES_DOCUMENT_URL = (
+    "https://www.ishares.com/varnish-api/uk-retail01-product-data/product-data/api/v1/get-fund-document"
+    "?appSubType=ISHARES&appType=PRODUCT_PAGE&component=fundDownloadV2"
+    "&locale={locale}&portfolioId={product_id}&targetSite={target_site}&userType={user_type}"
+)
+# The feed's fields, in the order of the holdings file's columns. A fund's
+# feed only has the fields that apply to it.
+FEED_COLUMNS = (
+    ("Ticker", "ticker"),
+    ("Name", "issueName"),
+    ("Type", "secGroup"),
+    ("Sector", "sectorName"),
+    ("Asset Class", "assetClass"),
+    ("Market Value", "marketValue"),
+    ("Weight (%)", "holdingPercent"),
+    ("Notional Value", "notionalValue"),
+    ("Shares", "unitsHeld"),
+    ("Par Value", "parValue"),
+    ("Price", "unitPrice"),
+    ("Location", "countryOfRisk"),
+    ("Exchange", "exchange"),
+    ("Duration", "duration"),
+    ("Maturity", "maturityDate"),
+    ("Coupon (%)", "couponRate"),
+    ("Market Currency", "marketCurrencyCode"),
+    ("Effective Date", "issueDate"),
+)
+FEED_DATES = {"maturityDate", "issueDate"}
+MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+# Worth asking again: a busy server or one that is briefly down.
+RETRY_STATUS = {429, 500, 502, 503, 504}
 
 # iShares turns away requests that don't look like they come from a browser.
 USER_AGENT = (
@@ -202,12 +247,125 @@ def parse_holdings(text: str) -> tuple[dt.date | None, pd.DataFrame]:
     return as_of, frame
 
 
-def _http_get(url: str) -> bytes:
+def _http_get(url: str, attempts: int = 3, pause: float = 10.0) -> bytes:
+    """The body at url. A dropped connection, a timeout or a busy server gets
+    up to `attempts` tries, `pause` seconds apart; any other answer is final,
+    and an error status raises."""
     import requests  # imported here so the parsers work without network libraries
 
-    response = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}, timeout=60)
-    response.raise_for_status()
-    return response.content
+    for attempt in range(1, attempts + 1):
+        try:
+            response = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}, timeout=60)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == attempts:
+                raise
+        else:
+            if response.status_code not in RETRY_STATUS or attempt == attempts:
+                response.raise_for_status()
+                return response.content
+        time.sleep(pause)
+
+
+def site_params(fund: Fund) -> dict[str, str]:
+    """The feed's names for a fund's site: ch/individual/en is targetSite
+    ishares-ch, locale en_CH and userType individual."""
+    parts = fund.site.strip("/").split("/")
+    if len(parts) != 3:
+        raise ValueError(f"site should look like ch/individual/en, got {fund.site!r}")
+    country, audience, language = parts
+    return {
+        "target_site": f"ishares-{country}",
+        "locale": f"{language}_{country.upper()}",
+        "user_type": "individual" if audience == "individual" else "institutional",
+    }
+
+
+def feed_url(fund: Fund) -> str:
+    return ISHARES_FEED_URL.format(product_id=fund.product_id, **site_params(fund))
+
+
+def document_url(fund: Fund) -> str:
+    return ISHARES_DOCUMENT_URL.format(product_id=fund.product_id, **site_params(fund))
+
+
+def feed_date(value) -> str:
+    """20261217 in the feed is '17/Dec/2026' in the holdings file."""
+    text = str(value)
+    if not (text.isdigit() and len(text) == 8 and 1 <= int(text[4:6]) <= 12):
+        raise ValueError(f"not a date in the feed's format: {value!r}")
+    return f"{text[6:]}/{MONTH_NAMES[int(text[4:6]) - 1]}/{text[:4]}"
+
+
+def _feed_cell(field_name: str, value) -> str:
+    if value is None or value == "":
+        return "-"
+    if field_name in FEED_DATES:
+        return feed_date(value)
+    if isinstance(value, float):
+        return repr(value)
+    return str(value)
+
+
+def holdings_csv(feed: dict) -> str:
+    """The holdings feed written out in the holdings file's CSV layout, so it
+    reads like a downloaded file. Numbers keep the feed's full precision and
+    have no thousands separators."""
+    try:
+        points = feed["componentsByNameMap"]["holdings"]["containersByNameMap"]["all"]["dataPointsByNameMap"]
+        as_of = feed_date(points["asOfDate"]["value"])
+    except (KeyError, TypeError):
+        raise ValueError("the holdings feed has no holdings table") from None
+    columns = [(header, name) for header, name in FEED_COLUMNS if name in points]
+    values = [points[name].get("value") or [] for _, name in columns]
+    count = len(values[0]) if values else 0
+    if not count or any(len(v) != count for v in values):
+        raise ValueError("the holdings feed has no holdings, or columns of different lengths")
+    out = io.StringIO()
+    out.write(f'Fund Holdings as of,"{as_of}"\n \n')
+    out.write(",".join(header for header, _ in columns) + "\n")
+    writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
+    for i in range(count):
+        writer.writerow([_feed_cell(name, v[i]) for (_, name), v in zip(columns, values)])
+    return out.getvalue()
+
+
+def _from_feed(fund: Fund) -> bytes:
+    body = _http_get(feed_url(fund))
+    try:
+        feed = json.loads(body.decode("utf-8-sig"))
+    except ValueError:
+        raise ValueError(f"sent something other than JSON: {body[:60]!r}") from None
+    return holdings_csv(feed).encode("utf-8")
+
+
+def download_holdings(fund: Fund) -> bytes:
+    """Today's holdings file for a fund, in iShares' CSV layout: from the
+    holdings feed, or from the old CSV link if the feed fails. An answer is
+    only used if it reads as a holdings file."""
+    problems = []
+    for source, get in (("the holdings feed", lambda: _from_feed(fund)), ("the CSV link", lambda: _http_get(holdings_url(fund)))):
+        try:
+            raw = get()
+            parse_holdings(raw.decode("utf-8-sig"))
+            return raw
+        except Exception as exc:  # the network, the JSON or the file itself
+            problems.append(f"{source}: {exc}")
+    raise ValueError(f"iShares sent no usable holdings for {fund.ticker}. " + "; ".join(problems))
+
+
+def download_fund_file(fund: Fund) -> bytes:
+    """Today's fund data file for a fund: from the page's "Download" address,
+    or from the old link if that fails. An answer is only used if it reads as
+    a fund data file."""
+    problems = []
+    for source, url in (("the download address", document_url(fund)), ("the old link", fund_file_url(fund))):
+        try:
+            raw = _http_get(url)
+            parse_fund_file(raw.decode("utf-8-sig"))
+            return raw
+        except Exception as exc:
+            problems.append(f"{source}: {exc}")
+    raise ValueError(f"iShares sent no usable fund data file for {fund.ticker}. " + "; ".join(problems))
 
 
 def holdings_url(fund: Fund) -> str:
@@ -231,8 +389,8 @@ def load_holdings(fund: Fund, use_cache: bool = True) -> Holdings:
     if use_cache and cache.exists():
         file_date, frame = parse_holdings(cache.read_bytes().decode("utf-8-sig"))
     else:
-        raw = _http_get(holdings_url(fund))
-        file_date, frame = parse_holdings(raw.decode("utf-8-sig"))  # fails before a bad download is cached
+        raw = download_holdings(fund)  # checked before it is cached
+        file_date, frame = parse_holdings(raw.decode("utf-8-sig"))
         cache.write_bytes(raw)
     return Holdings(fund=fund.ticker, as_of=file_date, frame=frame)
 
@@ -384,8 +542,8 @@ def load_fund_file(fund: Fund, use_cache: bool = True) -> FundFile:
     cache = _today_cache(f"{fund.ticker}_fund").with_suffix(".xls")
     if use_cache and cache.exists():
         return parse_fund_file(cache.read_bytes().decode("utf-8-sig"))
-    raw = _http_get(fund_file_url(fund))
-    parsed = parse_fund_file(raw.decode("utf-8-sig"))  # fails before a bad download is cached
+    raw = download_fund_file(fund)  # checked before it is cached
+    parsed = parse_fund_file(raw.decode("utf-8-sig"))
     cache.write_bytes(raw)
     return parsed
 

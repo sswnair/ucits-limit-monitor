@@ -75,7 +75,7 @@ The backtest compares each morning's one-day VaR, built only from the 250 days b
 ## How it works
 
 ```
-data.py        download and parse holdings (iShares CSV) and the fund data file (iShares XML spreadsheet), with a local cache
+data.py        download and parse holdings (iShares' holdings feed, written out as their CSV) and the fund data file (iShares XML spreadsheet), with a local cache
 issuers.py     clean security names into issuer keys; total weight per issuer
 limits.py      the diversification checks
 var.py         historical and parametric VaR, square-root-of-time scaling, rolling forecasts
@@ -92,7 +92,7 @@ VaR is historical simulation over the last 250 daily returns of the NAV per shar
 
 | Input | Source |
 |---|---|
-| Holdings | The daily holdings CSV on each fund's page on [ishares.com](https://www.ishares.com/ch/individual/en/products/253741/ishares-nasdaq-100-ucits-etf) ("Download Holdings") |
+| Holdings | The daily holdings on each fund's page on [ishares.com](https://www.ishares.com/ch/individual/en/products/253741/ishares-nasdaq-100-ucits-etf), read from the data behind the holdings table and written out in the layout of iShares' holdings CSV |
 | NAV history and benchmark | The fund data file on the same page ("Download"), an XML spreadsheet whose Historical sheet has the NAV per share, shares outstanding, net assets and the benchmark index for every dealing day since launch |
 | Fund details | The same file's Overview sheet: benchmark, administrator, depositary, share class |
 | Deposits and OTC counterparties | A CSV you supply. Public holdings files don't name the bank that holds the cash or the derivative counterparties |
@@ -116,7 +116,7 @@ Downloads are kept as received in `data/cache`, so a second run the same day wor
 pytest
 ```
 
-181 tests, all offline: each rule at and around its limits, the VaR and backtest statistics against hand-worked values, a check that the rolling forecast never uses the day it forecasts, the readers for iShares' CSV and spreadsheet formats, and end-to-end runs on both funds' saved files.
+193 tests, all offline: each rule at and around its limits, the VaR and backtest statistics against hand-worked values, a check that the rolling forecast never uses the day it forecasts, the readers for iShares' CSV and spreadsheet formats and its holdings feed, the downloads falling back and trying again, and end-to-end runs on both funds' saved files.
 
 ---
 

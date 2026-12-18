@@ -1,0 +1,300 @@
+{
+ "productId": 280510,
+ "fundName": "iShares S&P 500 Information Technology Sector UCITS ETF",
+ "currencyCode": "USD",
+ "componentsByNameMap": {
+  "holdings": {
+   "componentId": "holdings",
+   "containersByNameMap": {
+    "all": {
+     "name": "all",
+     "fullName": "holdings.all",
+     "dataPointsByNameMap": {
+      "asOfDate": {
+       "name": "asOfDate",
+       "label": "",
+       "value": 20261217,
+       "formattedValue": "17/Dec/2026"
+      },
+      "assetClass": {
+       "name": "assetClass",
+       "label": "Asset Class",
+       "value": [
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity"
+       ],
+       "formattedValue": [
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity"
+       ]
+      },
+      "countryOfRisk": {
+       "name": "countryOfRisk",
+       "label": "Location",
+       "value": [
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States"
+       ],
+       "formattedValue": [
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States"
+       ]
+      },
+      "dateList": {
+       "name": "dateList",
+       "label": null,
+       "value": [
+        20261217,
+        20261130,
+        20260930,
+        20251231
+       ],
+       "formattedValue": [
+        "17/Dec/2026",
+        "30/Nov/2026",
+        "30/Sept/2026",
+        "31/Dec/2025"
+       ]
+      },
+      "exchange": {
+       "name": "exchange",
+       "label": "Exchange",
+       "value": [
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ"
+       ],
+       "formattedValue": [
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ"
+       ]
+      },
+      "holdingPercent": {
+       "name": "holdingPercent",
+       "label": "Weight (%)",
+       "value": [
+        21.31824,
+        15.04143,
+        14.77842,
+        8.38778,
+        4.40067,
+        3.7521
+       ],
+       "formattedValue": [
+        "21.32",
+        "15.04",
+        "14.78",
+        "8.39",
+        "4.40",
+        "3.75"
+       ]
+      },
+      "isin": {
+       "name": "isin",
+       "label": "ISIN",
+       "value": [
+        "US0378331005",
+        "US67066G1040",
+        "US5949181045",
+        "US11135F1012",
+        "US5951121038",
+        "US0079031078"
+       ],
+       "formattedValue": [
+        "US0378331005",
+        "US67066G1040",
+        "US5949181045",
+        "US11135F1012",
+        "US5951121038",
+        "US0079031078"
+       ]
+      },
+      "issueName": {
+       "name": "issueName",
+       "label": "Name",
+       "value": [
+        "APPLE",
+        "NVIDIA",
+        "MICROSOFT",
+        "BROADCOM INC",
+        "MICRON TECHNOLOGY",
+        "ADVANCED MICRO DEVICES"
+       ],
+       "formattedValue": [
+        "APPLE",
+        "NVIDIA",
+        "MICROSOFT",
+        "BROADCOM INC",
+        "MICRON TECHNOLOGY",
+        "ADVANCED MICRO DEVICES"
+       ]
+      },
+      "marketCurrencyCode": {
+       "name": "marketCurrencyCode",
+       "label": "Market Currency",
+       "value": [
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD"
+       ],
+       "formattedValue": [
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD"
+       ]
+      },
+      "marketValue": {
+       "name": "marketValue",
+       "label": "Market Value",
+       "value": [
+        3735667667.47,
+        2635760256.46,
+        2589672528,
+        1469818061.35,
+        771144673.18,
+        657493950.96
+       ],
+       "formattedValue": [
+        "3’735’667’667",
+        "2’635’760’256",
+        "2’589’672’528",
+        "1’469’818’061",
+        "771’144’673",
+        "657’493’951"
+       ]
+      },
+      "notionalValue": {
+       "name": "notionalValue",
+       "label": "Notional Value",
+       "value": [
+        3735667667.47,
+        2635760256.46,
+        2589672528,
+        1469818061.35,
+        771144673.18,
+        657493950.96
+       ],
+       "formattedValue": [
+        "3’735’667’667.47",
+        "2’635’760’256.46",
+        "2’589’672’528.00",
+        "1’469’818’061.35",
+        "771’144’673.18",
+        "657’493’950.96"
+       ]
+      },
+      "sectorName": {
+       "name": "sectorName",
+       "label": "Sector",
+       "value": [
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology"
+       ],
+       "formattedValue": [
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Information Technology"
+       ]
+      },
+      "ticker": {
+       "name": "ticker",
+       "label": "Issuer Ticker",
+       "value": [
+        "AAPL",
+        "NVDA",
+        "MSFT",
+        "AVGO",
+        "MU",
+        "AMD"
+       ],
+       "formattedValue": [
+        "AAPL",
+        "NVDA",
+        "MSFT",
+        "AVGO",
+        "MU",
+        "AMD"
+       ]
+      },
+      "unitPrice": {
+       "name": "unitPrice",
+       "label": "Price",
+       "value": [
+        328.73,
+        137.77,
+        439.2,
+        389.05,
+        859.81,
+        507.18
+       ],
+       "formattedValue": [
+        "328.73",
+        "137.77",
+        "439.20",
+        "389.05",
+        "859.81",
+        "507.18"
+       ]
+      },
+      "unitsHeld": {
+       "name": "unitsHeld",
+       "label": "Nominal",
+       "value": [
+        11363939,
+        19131598,
+        5896340,
+        3777967,
+        896878,
+        1296372
+       ],
+       "formattedValue": [
+        "11’363’939",
+        "19’131’598",
+        "5’896’340",
+        "3’777’967",
+        "896’878",
+        "1’296’372"
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

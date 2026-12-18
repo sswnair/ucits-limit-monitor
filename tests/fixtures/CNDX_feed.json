@@ -1,0 +1,320 @@
+{
+ "productId": 253741,
+ "fundName": "iShares NASDAQ 100 UCITS ETF",
+ "currencyCode": "USD",
+ "componentsByNameMap": {
+  "holdings": {
+   "componentId": "holdings",
+   "containersByNameMap": {
+    "all": {
+     "name": "all",
+     "fullName": "holdings.all",
+     "dataPointsByNameMap": {
+      "asOfDate": {
+       "name": "asOfDate",
+       "label": "",
+       "value": 20261217,
+       "formattedValue": "17/Dec/2026"
+      },
+      "assetClass": {
+       "name": "assetClass",
+       "label": "Asset Class",
+       "value": [
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity"
+       ],
+       "formattedValue": [
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity",
+        "Equity"
+       ]
+      },
+      "countryOfRisk": {
+       "name": "countryOfRisk",
+       "label": "Location",
+       "value": [
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States"
+       ],
+       "formattedValue": [
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States",
+        "United States"
+       ]
+      },
+      "dateList": {
+       "name": "dateList",
+       "label": null,
+       "value": [
+        20261217,
+        20261130,
+        20260930,
+        20251231
+       ],
+       "formattedValue": [
+        "17/Dec/2026",
+        "30/Nov/2026",
+        "30/Sept/2026",
+        "31/Dec/2025"
+       ]
+      },
+      "exchange": {
+       "name": "exchange",
+       "label": "Exchange",
+       "value": [
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ"
+       ],
+       "formattedValue": [
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ",
+        "NASDAQ"
+       ]
+      },
+      "holdingPercent": {
+       "name": "holdingPercent",
+       "label": "Weight (%)",
+       "value": [
+        8.07687,
+        5.58985,
+        5.49045,
+        4.71104,
+        4.51314,
+        3.84701
+       ],
+       "formattedValue": [
+        "8.08",
+        "5.59",
+        "5.49",
+        "4.71",
+        "4.51",
+        "3.85"
+       ]
+      },
+      "isin": {
+       "name": "isin",
+       "label": "ISIN",
+       "value": [
+        "US0378331005",
+        "US67066G1040",
+        "US5949181045",
+        "US0231351067",
+        "US5951121038",
+        "US0079031078"
+       ],
+       "formattedValue": [
+        "US0378331005",
+        "US67066G1040",
+        "US5949181045",
+        "US0231351067",
+        "US5951121038",
+        "US0079031078"
+       ]
+      },
+      "issueName": {
+       "name": "issueName",
+       "label": "Name",
+       "value": [
+        "APPLE",
+        "NVIDIA",
+        "MICROSOFT",
+        "AMAZON.COM INC",
+        "MICRON TECHNOLOGY",
+        "ADVANCED MICRO DEVICES"
+       ],
+       "formattedValue": [
+        "APPLE",
+        "NVIDIA",
+        "MICROSOFT",
+        "AMAZON.COM INC",
+        "MICRON TECHNOLOGY",
+        "ADVANCED MICRO DEVICES"
+       ]
+      },
+      "marketCurrencyCode": {
+       "name": "marketCurrencyCode",
+       "label": "Market Currency",
+       "value": [
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD"
+       ],
+       "formattedValue": [
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD",
+        "USD"
+       ]
+      },
+      "marketValue": {
+       "name": "marketValue",
+       "label": "Market Value",
+       "value": [
+        2594030126.18,
+        1795278665.68,
+        1763354181.6,
+        1513034933.93,
+        1449476296.1,
+        1235536633.38
+       ],
+       "formattedValue": [
+        "2’594’030’126",
+        "1’795’278’666",
+        "1’763’354’182",
+        "1’513’034’934",
+        "1’449’476’296",
+        "1’235’536’633"
+       ]
+      },
+      "notionalValue": {
+       "name": "notionalValue",
+       "label": "Notional Value",
+       "value": [
+        2594030126.18,
+        1795278665.68,
+        1763354181.6,
+        1513034933.93,
+        1449476296.1,
+        1235536633.38
+       ],
+       "formattedValue": [
+        "2’594’030’126.18",
+        "1’795’278’665.68",
+        "1’763’354’181.60",
+        "1’513’034’933.93",
+        "1’449’476’296.10",
+        "1’235’536’633.38"
+       ]
+      },
+      "secGroup": {
+       "name": "secGroup",
+       "label": "Type",
+       "value": [
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY"
+       ],
+       "formattedValue": [
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY",
+        "EQUITY"
+       ]
+      },
+      "sectorName": {
+       "name": "sectorName",
+       "label": "Sector",
+       "value": [
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Consumer Discretionary",
+        "Information Technology",
+        "Information Technology"
+       ],
+       "formattedValue": [
+        "Information Technology",
+        "Information Technology",
+        "Information Technology",
+        "Consumer Discretionary",
+        "Information Technology",
+        "Information Technology"
+       ]
+      },
+      "ticker": {
+       "name": "ticker",
+       "label": "Issuer Ticker",
+       "value": [
+        "AAPL",
+        "NVDA",
+        "MSFT",
+        "AMZN",
+        "MU",
+        "AMD"
+       ],
+       "formattedValue": [
+        "AAPL",
+        "NVDA",
+        "MSFT",
+        "AMZN",
+        "MU",
+        "AMD"
+       ]
+      },
+      "unitPrice": {
+       "name": "unitPrice",
+       "label": "Price",
+       "value": [
+        328.73,
+        137.77,
+        439.2,
+        259.43,
+        859.81,
+        507.18
+       ],
+       "formattedValue": [
+        "328.73",
+        "137.77",
+        "439.20",
+        "259.43",
+        "859.81",
+        "507.18"
+       ]
+      },
+      "unitsHeld": {
+       "name": "unitsHeld",
+       "label": "Nominal",
+       "value": [
+        7891066,
+        13030984,
+        4014923,
+        5832151,
+        1685810,
+        2436091
+       ],
+       "formattedValue": [
+        "7’891’066",
+        "13’030’984",
+        "4’014’923",
+        "5’832’151",
+        "1’685’810",
+        "2’436’091"
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}
