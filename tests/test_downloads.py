@@ -4,7 +4,9 @@ holdings each. Nothing here goes online."""
 
 import datetime as dt
 import json
+import math
 
+import pandas as pd
 import pytest
 import requests
 
@@ -165,3 +167,46 @@ def test_a_wrong_answer_is_not_asked_again(monkeypatch):
     with pytest.raises(requests.HTTPError):
         data._http_get("https://example.org", attempts=3, pause=0)
     assert len(calls) == 1
+
+
+# ---------------------------------------------------------------------------
+# The fund data file in the layout iShares has used since December 2026
+# ---------------------------------------------------------------------------
+
+
+def test_the_new_fund_file_layout_gives_the_same_history():
+    from ucits_monitor.data import benchmark_returns, fund_returns, parse_fund_file
+
+    fund_file = parse_fund_file((FIXTURES / "IUIT_fund_2026.xls").read_text(encoding="utf-8"))
+    history = fund_file.history
+    assert history.index[0] == pd.Timestamp("2026-09-28") and history.index[-1] == pd.Timestamp("2026-12-17")
+    assert len(history) == 12
+    assert history.loc["2026-09-30", "nav"] == 53.64  # "30/Sept/2026" in the file
+    assert history.loc["2026-12-16", "benchmark_index"] == 85_084.27
+    assert history.loc["2026-12-16", "fund_index"] == 85_168.85
+    assert math.isnan(history.loc["2026-12-17", "benchmark_index"])  # the growth series ends a day earlier
+    assert len(fund_returns(history)) == 11
+    assert list(benchmark_returns(history).index.strftime("%Y-%m-%d")) == ["2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16"]
+    assert fund_file.overview["Administrator"] == "State Street Fund Services (Ireland) Limited"
+    assert fund_file.history_rows[0] == ["As Of", "NAV per Share", "Share Class Return Series", "Benchmark Return Series"]
+
+
+def test_the_old_fund_file_layout_still_reads():
+    from ucits_monitor.data import parse_fund_file
+
+    old = parse_fund_file((FIXTURES / "CNDX_fund.xls").read_text(encoding="utf-8-sig"))
+    assert len(old.history) > 0 and "nav" in old.history.columns
+
+
+def test_a_fund_file_without_a_nav_history_raises():
+    from ucits_monitor.data import parse_fund_file
+
+    text = (FIXTURES / "IUIT_fund_2026.xls").read_text(encoding="utf-8").replace('ss:Name="Historical NAVs"', 'ss:Name="Prices"')
+    with pytest.raises(ValueError, match="no Historical or Historical NAVs sheet"):
+        parse_fund_file(text)
+
+
+def test_the_new_layout_downloads(monkeypatch):
+    xls = (FIXTURES / "IUIT_fund_2026.xls").read_bytes()
+    monkeypatch.setattr(data, "_http_get", serve({document_url(IUIT): xls}))
+    assert download_fund_file(IUIT) == xls

@@ -165,7 +165,7 @@ _COLUMN_MAP = {
     "market currency": "market_currency",
 }
 
-_DATE_FORMATS = ("%d/%b/%Y", "%b %d, %Y", "%d-%b-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d %b %Y")
+_DATE_FORMATS = ("%d/%b/%Y", "%b %d, %Y", "%d-%b-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d %b %Y", "%a, %d %b %Y")
 
 
 @dataclass(frozen=True)
@@ -503,16 +503,51 @@ class FundFile:
     history_rows: list[list[str]] = field(repr=False, default_factory=list)  # the Historical sheet as published
 
 
-def parse_fund_file(text: str) -> FundFile:
-    """Read the fund data spreadsheet iShares publishes for a fund.
+def history_sheet(sheets: dict[str, list[list[str]]]) -> list[list[str]]:
+    """The NAV history in the Historical sheet's layout, header first.
 
-    Raises ValueError when it has no Historical sheet.
+    Files from before December 2026 have that sheet. Newer ones split it in
+    two: Historical NAVs, with the date and the NAV per share, and Growth of
+    Hypothetical 10,000, with the share class and its benchmark as total
+    return series. The two are joined on the date. A NAV day with no
+    benchmark level gets "--", as the old sheet had on days the index wasn't
+    calculated.
+
+    Raises ValueError when the file has neither layout.
+    """
+    if "Historical" in sheets:
+        return sheets["Historical"]
+    navs = sheets.get("Historical NAVs")
+    if navs is None:
+        raise ValueError(f"the fund file has no Historical or Historical NAVs sheet, only {', '.join(sheets) or 'nothing'}")
+    growth = next((rows for name, rows in sheets.items() if name.startswith("Growth of Hypothetical")), [])
+    levels = {}
+    for r in growth[1:]:
+        day = _parse_date(r[0]) if r else None
+        if day is not None and len(r) >= 3:
+            levels[day] = (r[1] or "--", r[2] or "--")
+    rows = [["As Of", "NAV per Share", "Share Class Return Series", "Benchmark Return Series"]]
+    for r in navs[1:]:
+        day = _parse_date(r[0]) if r else None
+        if day is None or len(r) < 2 or not r[1].strip():
+            continue  # blank rows and the notes under the table
+        rows.append([r[0], r[1], *levels.get(day, ("--", "--"))])
+    if len(rows) == 1:
+        raise ValueError("the Historical NAVs sheet has no NAVs")
+    return rows
+
+
+def parse_fund_file(text: str) -> FundFile:
+    """Read the fund data spreadsheet iShares publishes for a fund, in either
+    layout (see history_sheet). The facts come from its Overview sheet, or
+    Key Facts in newer files.
+
+    Raises ValueError when it has no NAV history.
     """
     sheets = parse_spreadsheet_xml(text)
-    if "Historical" not in sheets:
-        raise ValueError(f"the fund file has no Historical sheet, only {', '.join(sheets) or 'nothing'}")
-    overview = {r[0]: r[1] for r in sheets.get("Overview", []) if len(r) >= 2 and r[0]}
-    rows = sheets["Historical"]
+    rows = history_sheet(sheets)
+    facts = sheets.get("Overview") or sheets.get("Key Facts") or []
+    overview = {r[0]: r[1] for r in facts if len(r) >= 2 and r[0]}
     return FundFile(overview=overview, history=parse_history_rows(rows), history_rows=rows)
 
 

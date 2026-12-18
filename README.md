@@ -93,7 +93,7 @@ VaR is historical simulation over the last 250 daily returns of the NAV per shar
 | Input | Source |
 |---|---|
 | Holdings | The daily holdings on each fund's page on [ishares.com](https://www.ishares.com/ch/individual/en/products/253741/ishares-nasdaq-100-ucits-etf), read from the data behind the holdings table and written out in the layout of iShares' holdings CSV |
-| NAV history and benchmark | The fund data file on the same page ("Download"), an XML spreadsheet whose Historical sheet has the NAV per share, shares outstanding, net assets and the benchmark index for every dealing day since launch |
+| NAV history and benchmark | The fund data file on the same page ("Download"), an XML spreadsheet with the NAV per share for every dealing day since launch and the benchmark index on the same days. Files from before December 2026 have these in one Historical sheet; newer ones have a Historical NAVs sheet and a Growth of Hypothetical 10,000 sheet, which the reader joins on the date |
 | Fund details | The same file's Overview sheet: benchmark, administrator, depositary, share class |
 | Deposits and OTC counterparties | A CSV you supply. Public holdings files don't name the bank that holds the cash or the derivative counterparties |
 | Rules | [UCITS Directive 2009/65/EC](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32009L0065), Articles 52 and 53; CESR's Guidelines on Risk Measurement and the Calculation of Global Exposure and Counterparty Risk for UCITS (CESR/10-788) |
@@ -116,7 +116,7 @@ Downloads are kept as received in `data/cache`, so a second run the same day wor
 pytest
 ```
 
-193 tests, all offline: each rule at and around its limits, the VaR and backtest statistics against hand-worked values, a check that the rolling forecast never uses the day it forecasts, the readers for iShares' CSV and spreadsheet formats and its holdings feed, the downloads falling back and trying again, and end-to-end runs on both funds' saved files.
+197 tests, all offline: each rule at and around its limits, the VaR and backtest statistics against hand-worked values, a check that the rolling forecast never uses the day it forecasts, the readers for iShares' CSV and holdings feed and both layouts of its spreadsheet, the downloads falling back and trying again, and end-to-end runs on both funds' saved files.
 
 ---
 
